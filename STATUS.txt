@@ -1,0 +1,25 @@
+status=success
+date=2026-12-24T12:40:39Z
+sha=7dbb9fe313777e3858ea441799f9dc198b7d5432
+--- out ---
+total 26292
+-rw-r--r-- 1 runner runner 13449216 Dec 24 12:40 chenOS-1.0-linux.iso
+-rw-r--r-- 1 runner runner  1681152 Dec 24 12:40 chenOS-1.0-linux.iso.part0
+-rw-r--r-- 1 runner runner  1681152 Dec 24 12:40 chenOS-1.0-linux.iso.part1
+-rw-r--r-- 1 runner runner  1681152 Dec 24 12:40 chenOS-1.0-linux.iso.part2
+-rw-r--r-- 1 runner runner  1681152 Dec 24 12:40 chenOS-1.0-linux.iso.part3
+-rw-r--r-- 1 runner runner  1681152 Dec 24 12:40 chenOS-1.0-linux.iso.part4
+-rw-r--r-- 1 runner runner  1681152 Dec 24 12:40 chenOS-1.0-linux.iso.part5
+-rw-r--r-- 1 runner runner  1681152 Dec 24 12:40 chenOS-1.0-linux.iso.part6
+-rw-r--r-- 1 runner runner  1681152 Dec 24 12:40 chenOS-1.0-linux.iso.part7
+-rw-r--r-- 1 runner runner      831 Dec 24 12:40 sums.txt
+--- sums ---
+291e8c12263e02029e805baff66f98833ebca10ae2eb7e388f9177d9a3f8a0a6  chenOS-1.0-linux.iso
+c7f93d0cfd9098df7900eea248d023f318e81f120a0719d2e67a51f4a486939f  chenOS-1.0-linux.iso.part0
+e80a3cd75dba9ae3917f35d698a4154dba4f09057ab1e7b711ea1e596171e452  chenOS-1.0-linux.iso.part1
+de300a35690c86b783e79b2587a63b946d92409be9327b75042e1e1365efcbb1  chenOS-1.0-linux.iso.part2
+26022d7b8872e25c5f82cd310ede5ab61750dc256e38d18bad4cdbef2b0588d2  chenOS-1.0-linux.iso.part3
+a55214c450455e5d7b7f01a2a9ee0d72231330b1ff5ee1e02eeceb6ed0c1779e  chenOS-1.0-linux.iso.part4
+6df4872e6057cf0e8c736d488c9f0609721a8338066b3ebc30c6ba65df832de5  chenOS-1.0-linux.iso.part5
+e87e55a9f18040b075a5b4f1f96ed733dc523bdbca0e0321aa68dcbbe6108e05  chenOS-1.0-linux.iso.part6
+309a345c0c8b7c080b569b2c2320dd4b8cd4699c62742d93826c99bf899acd6c  chenOS-1.0-linux.iso.part7
