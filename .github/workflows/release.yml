@@ -8,13 +8,16 @@ on:
 permissions:
   contents: write
 
+env:
+  GH_API: https://api.github.com
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: fetch verified parts from chenos.netlify.app
+      - name: assemble and split
         run: |
           set -euo pipefail
           mkdir -p out
@@ -25,27 +28,56 @@ jobs:
           done
           cat out/p1 out/p2 out/p3 out/p4 > out/chenOS-1.0-linux.iso
           rm -f out/p1 out/p2 out/p3 out/p4
-          echo "291e8c12263e02029e805baff66f98833ebca10ae2eb7e388f9177d9a3f8a0a6  out/chenOS-1.0-linux.iso" | sha256sum -c -
-          stat -c 'assembled %s bytes' out/chenOS-1.0-linux.iso
-
-      - name: split into 8 parts
-        run: |
-          set -euo pipefail
+          got=$(sha256sum out/chenOS-1.0-linux.iso | cut -d' ' -f1)
+          echo "sha256 $got"
+          test "$got" = "291e8c12263e02029e805baff66f98833ebca10ae2eb7e388f9177d9a3f8a0a6"
           cd out
-          split -b 1681152 -d -a 1 -v chenOS-1.0-linux.iso chenOS-1.0-linux.iso.part
-          sha256sum chenOS-1.0-linux.iso > chenOS-1.0-linux.iso.sha256
-          sha256sum chenOS-1.0-linux.iso.part* > parts.sha256
+          split -b 1681152 -d -a 1 chenOS-1.0-linux.iso chenOS-1.0-linux.iso.part
+          sha256sum chenOS-1.0-linux.iso chenOS-1.0-linux.iso.part? > sums.txt
           ls -l
 
-      - name: publish release
+      - name: publish release via REST
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           cd out
-          gh release delete v1.0 --yes --cleanup-tag 2>/dev/null || true
-          gh release create v1.0 \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "chenOS 1.0 (linux) · 13.4 MB bootable ISO" \
-            --notes-file "$GITHUB_WORKSPACE/NOTES.md" \
-            chenOS-1.0-linux.iso chenOS-1.0-linux.iso.part* chenOS-1.0-linux.iso.sha256 parts.sha256
+          notes=$(python3 -c "import json;print(json.dumps(open('../NOTES.md',encoding='utf-8').read()))")
+          payload=$(printf '{"tag_name":"v1.0","name":"chenOS 1.0 (linux) - 13.4 MB bootable ISO","body":%s}' "$notes")
+          old=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "$GH_API/repos/$GITHUB_REPOSITORY/releases/tags/v1.0" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('id',''))" 2>/dev/null || true)
+          if [ -n "${old:-}" ]; then
+            curl -sX DELETE -H "Authorization: Bearer $GH_TOKEN" "$GH_API/repos/$GITHUB_REPOSITORY/releases/$old" >/dev/null || true
+            curl -sX DELETE -H "Authorization: Bearer $GH_TOKEN" "$GH_API/repos/$GITHUB_REPOSITORY/git/refs/tags/v1.0" >/dev/null || true
+          fi
+          rid=$(curl -sX POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                "$GH_API/repos/$GITHUB_REPOSITORY/releases" -d "$payload" \
+                | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('id',''))")
+          echo "release id=$rid"
+          test -n "$rid"
+          for f in chenOS-1.0-linux.iso chenOS-1.0-linux.iso.part? sums.txt; do
+            echo "upload $f $(stat -c%s "$f") bytes"
+            curl -sfX POST -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary "@$f" \
+              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$rid/assets?name=$f" -o /dev/null
+          done
+          echo done
+
+      - name: write status
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo "status=${{ job.status }}"
+            echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "sha=$GITHUB_SHA"
+            echo "--- out ---"
+            ls -l out 2>/dev/null || true
+            echo "--- sums ---"
+            cat out/sums.txt 2>/dev/null || true
+          } > STATUS.txt
+          b64=$(base64 -w0 STATUS.txt)
+          curl -sX PUT -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$GH_API/repos/$GITHUB_REPOSITORY/contents/STATUS.txt" \
+            -d "{\"message\":\"ci: status\",\"branch\":\"main\",\"content\":\"$b64\"}" >/dev/null || true
