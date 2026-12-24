@@ -1,0 +1,49 @@
+name: build-release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: fetch verified parts from chenos.netlify.app
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          base=https://chenos.netlify.app/downloads/linux
+          for i in 1 2 3 4; do
+            curl -fsSL "$base/chenOS-1.0-linux.iso.part$i" -o "out/p$i"
+            echo "part$i $(stat -c%s out/p$i) bytes"
+          done
+          cat out/p1 out/p2 out/p3 out/p4 > out/chenOS-1.0-linux.iso
+          rm -f out/p1 out/p2 out/p3 out/p4
+          echo "291e8c12263e02029e805baff66f98833ebca10ae2eb7e388f9177d9a3f8a0a6  out/chenOS-1.0-linux.iso" | sha256sum -c -
+          stat -c 'assembled %s bytes' out/chenOS-1.0-linux.iso
+
+      - name: split into 8 parts
+        run: |
+          set -euo pipefail
+          cd out
+          split -b 1681152 -d -a 1 -v chenOS-1.0-linux.iso chenOS-1.0-linux.iso.part
+          sha256sum chenOS-1.0-linux.iso > chenOS-1.0-linux.iso.sha256
+          sha256sum chenOS-1.0-linux.iso.part* > parts.sha256
+          ls -l
+
+      - name: publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd out
+          gh release delete v1.0 --yes --cleanup-tag 2>/dev/null || true
+          gh release create v1.0 \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "chenOS 1.0 (linux) · 13.4 MB bootable ISO" \
+            --notes-file "$GITHUB_WORKSPACE/NOTES.md" \
+            chenOS-1.0-linux.iso chenOS-1.0-linux.iso.part* chenOS-1.0-linux.iso.sha256 parts.sha256
